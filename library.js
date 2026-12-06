@@ -6,9 +6,14 @@ const reader = document.getElementById('reader');
 const frame = document.getElementById('edition');
 const books = document.getElementById('books');
 const back = document.getElementById('back');
+const help = document.getElementById('link-help');
+const invitation = document.getElementById('invitation');
+const copyLink = document.getElementById('copy-link');
 const labels = { html: '그림과 낭독', pdf: 'PDF 받기' };
-let currentBookUrl;
 let previousButton;
+const validKey = /^[A-Za-z0-9_-]{43}$/;
+
+if (/KAKAOTALK/i.test(navigator.userAgent)) help.open = true;
 
 async function decode(name, key) {
   const response = await fetch(name, { cache: 'no-cache' });
@@ -27,17 +32,14 @@ async function openBook(book, format, key, button) {
   try {
     const data = await decode(book[format], key);
     if (location.hash !== linkAtOpen) return;
-    const type = format === 'html' ? 'text/html;charset=utf-8' : 'application/pdf';
-    const url = URL.createObjectURL(new Blob([data], { type }));
     if (format === 'html') {
-      if (currentBookUrl) URL.revokeObjectURL(currentBookUrl);
-      currentBookUrl = url;
       previousButton = button;
-      frame.src = url;
+      frame.srcdoc = new TextDecoder().decode(data);
       reader.hidden = false;
       shelf.hidden = true;
       back.focus();
     } else {
+      const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = book.title + '.pdf';
@@ -55,26 +57,52 @@ async function openBook(book, format, key, button) {
 }
 
 back.addEventListener('click', () => {
-  frame.removeAttribute('src');
-  URL.revokeObjectURL(currentBookUrl);
-  currentBookUrl = undefined;
+  frame.removeAttribute('srcdoc');
   reader.hidden = true;
   shelf.hidden = false;
-  previousButton?.focus();
+  if (previousButton) previousButton.focus();
+});
+
+document.getElementById('open-link').addEventListener('click', () => {
+  try {
+    const link = new URL(invitation.value.trim());
+    const here = location.pathname.replace(/index\.html$/, '');
+    if (link.origin !== location.origin || link.pathname.replace(/index\.html$/, '') !== here ||
+        !validKey.test(link.hash.slice(1))) throw Error('Incomplete invitation');
+    history.replaceState(null, '', location.pathname + location.search + link.hash);
+    invitation.value = '';
+    unlock();
+  } catch {
+    status.textContent = '채팅 메시지에서 # 뒤까지 포함한 링크 전체를 복사해 주세요.';
+  }
+});
+
+copyLink.addEventListener('click', async () => {
+  const link = location.href;
+  try {
+    await navigator.clipboard.writeText(link);
+    status.textContent = '전체 링크를 복사했어요.';
+  } catch {
+    invitation.value = link;
+    invitation.focus();
+    invitation.select();
+  }
 });
 
 async function unlock() {
   const fragment = location.hash.slice(1);
-  books.replaceChildren();
+  books.textContent = '';
   if (!reader.hidden) back.click();
-  if (!/^[A-Za-z0-9_-]{43}$/.test(fragment)) {
+  copyLink.hidden = true;
+  if (!validKey.test(fragment)) {
     status.textContent = '가족용 열기 링크로 책장을 열 수 있어요.';
     return;
   }
   status.textContent = '책장을 여는 중…';
   try {
-    const raw = Uint8Array.from(atob(fragment.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
-    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    if (!window.crypto || !window.crypto.subtle) throw Error('Secure browser required');
+    const raw = Uint8Array.from(atob(fragment.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const key = await window.crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
     const manifest = JSON.parse(new TextDecoder().decode(await decode('library.bin', key)));
     if (location.hash.slice(1) !== fragment) return;
     for (const book of manifest) {
@@ -91,10 +119,12 @@ async function unlock() {
       }
       books.append(article);
     }
+    copyLink.hidden = false;
     status.textContent = `${manifest.length}권`;
   } catch {
     if (location.hash.slice(1) === fragment) {
-      status.textContent = '책장을 열 수 없어요. 가족용 링크 전체를 주소창에 붙여넣어 주세요.';
+      status.textContent = '책장을 열 수 없어요. 가족용 링크 전체를 붙여넣거나 다른 브라우저에서 열어 주세요.';
+      help.open = true;
     }
   }
 }

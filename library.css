@@ -4,6 +4,10 @@ main { max-width: 41rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 h1 { font-size: clamp(1.5rem, 6vw, 2.15rem); margin: 0; }
 h2 { font-size: 1.14rem; margin: 0 0 .45rem; }
 #status { min-height: 1.6rem; }
+details { margin: .6rem 0 1rem; }
+summary { cursor: pointer; min-height: 44px; display: list-item; align-content: center; }
+label { display: block; }
+input { max-width: 100%; width: 26rem; display: block; min-height: 44px; margin: .25rem 0 .45rem; padding: .3rem .5rem; box-sizing: border-box; border: 1px solid #9aac93; border-radius: .4rem; font: inherit; }
 article { margin: .75rem 0; border: 1px solid #c6d0bd; background: #fffdf7; border-radius: .7rem; padding: .8rem .9rem; }
 button { min-height: 44px; margin: .15rem .45rem .15rem 0; color: inherit; background: #f0f4e9; border: 1px solid #9aac93; border-radius: .45rem; padding: .45rem .8rem; font: inherit; cursor: pointer; }
 button:disabled { opacity: .62; cursor: wait; }
